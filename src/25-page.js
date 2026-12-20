@@ -3,11 +3,29 @@ let pageHidden=false,pageKnown=false;   /* pageKnown: the background has said wh
 const tell=o=>{try{chrome.runtime.sendMessage(Object.assign({wt:"state"},o))}catch(e){}};   /* the background page remembers this per tab */
 function setHidden(h,quiet){if(h&&typeof unlockAll==="function"){unlockAll();try{render()}catch(e){}}pageHidden=h;pageKnown=true;host.style.display=h?"none":"";delete S.hud;delete S.kb;delete S.hs;delete S.ds;delete S.ls;try{lsOpen(false)}catch(e){}SCREEN_OFF=false;try{dsUI()}catch(e){}$("hud").classList.remove("open");if(!h)placeAll();   /* hidden and shown again: the menu button is back at the top centre */
 if(typeof nativeSync==="function")nativeSync();monSync();applyViewport();if(!quiet)tell({hidden:h})}
+const wtOnMsg=m=>{if(WT_DEAD)return;if(m&&m.wt==="set")setHidden(!!m.hidden,true);else if(m&&m.wtFv!==undefined&&typeof vkFrameSet==="function")vkFrameSet(m.wtFv)};
 try{
-  chrome.runtime.onMessage.addListener(m=>{if(m&&m.wt==="set")setHidden(!!m.hidden,true);else if(m&&m.wtFv!==undefined&&typeof vkFrameSet==="function")vkFrameSet(m.wtFv)});
+  chrome.runtime.onMessage.addListener(wtOnMsg);
   chrome.runtime.sendMessage({wt:"hello"},r=>{void chrome.runtime.lastError;if(r)setHidden(!!r.hidden,true);else{pageKnown=true;monSync();applyViewport()}});
 }catch(e){pageKnown=true}
 setTimeout(()=>{if(!pageKnown){pageKnown=true;monSync()}},1500);   /* no answer from the background: treat the overlay as shown */
+
+/* the other WebTroller was opened on this page: give the page back (phone keyboard, zoom, monitors), remove this overlay and stop everything it started */
+function wtShutdown(){
+  if(WT_DEAD)return;WT_DEAD=true;
+  try{setHidden(true,true)}catch(e){}
+  try{if(typeof nobsOff==="function")nobsOff()}catch(e){}
+  try{if(WTO)WTO.disconnect()}catch(e){}
+  WT_INTS.forEach(i=>clearInterval(i));WT_INTS.clear();
+  try{chrome.runtime.onMessage.removeListener(wtOnMsg)}catch(e){}
+  try{document.removeEventListener("webtroller-takeover",wtTakeover)}catch(e){}
+  try{if(WTD){if(WTD.open)WTD.close();WTD.remove()}}catch(e){}
+  try{host.remove()}catch(e){}
+  try{chrome.runtime.sendMessage({wt:"gone"})}catch(e){}     /* the background forgets this tab, so a reload does not open this one again */
+  window.__WT=0;                                            /* it can be opened again later */
+}
+function wtTakeover(){if(document.documentElement.getAttribute("data-wt-owner")!==WT_ID)wtShutdown()}
+document.addEventListener("webtroller-takeover",wtTakeover);
 
 /* ---------- fullscreen ---------- */
 $("fs").onclick=()=>{
@@ -16,18 +34,46 @@ $("fs").onclick=()=>{
 };
 document.addEventListener("fullscreenchange",()=>{
   const on=!!document.fullscreenElement;$("fs").classList.toggle("pri",on);
-  wtAttach();                                  /* a page element went fullscreen (a game, a player): only that element is drawn, so WebTroller moves into it; back out again afterwards */
+  wtFront();                                   /* a page element went fullscreen (a game, a player): only that element is drawn, so WebTroller moves into it; back out again afterwards */
 });
 /* WebTroller stays on screen: a page can remove it from itself (scripts that rebuild <html>, document.write, code that deletes unknown elements) or hide it behind a fullscreen element.
    It is put back where it belongs at once (a change in the page's top level), and checked once a second as a safety net. */
 const WT_NOHOLD=/^(VIDEO|AUDIO|CANVAS|IFRAME|IMG|EMBED|OBJECT|INPUT|TEXTAREA|SELECT|BUTTON)$/;   /* elements that cannot draw children: WebTroller stays outside them */
-function wtAttach(){
+/* While something is fullscreen the browser draws only that element and what is inside it (the "top layer"), and treats the rest of the page as untouchable.
+   - a fullscreen element that can hold children (a <div>, the page itself): WebTroller moves into it.
+   - one that cannot (a game's <iframe>, <canvas>, <video>): WebTroller sits in a modal <dialog>, which is also in the top layer, so it is drawn on top and can be touched.
+     The dialog is opened again every time something goes fullscreen, so it is always the front-most. It exists only while something is fullscreen. */
+let WTD=null;
+const wtFsModal=()=>{const fe=document.fullscreenElement;return fe&&fe!==document.documentElement&&WT_NOHOLD.test(fe.tagName)?fe:null};
+function wtDlg(){
+  if(WTD)return WTD;
+  const d=document.createElement("dialog");d.id="webtroller-dlg";d.setAttribute("autofocus","");
+  d.style.cssText="all:initial;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;display:block";
+  d.addEventListener("cancel",e=>e.preventDefault());                      /* Esc / Back must not close it */
+  d.addEventListener("close",()=>setTimeout(wtAttach,0));
+  try{const s=new CSSStyleSheet();s.replaceSync("#webtroller-dlg::backdrop{background:none!important}");document.adoptedStyleSheets=[...document.adoptedStyleSheets,s]}   /* no dark tint behind it */
+  catch(e){try{const st=document.createElement("style");st.textContent="#webtroller-dlg::backdrop{background:none!important}";d.appendChild(st)}catch(x){}}
+  return WTD=d;
+}
+const wtNeed=()=>{const fm=wtFsModal();if(!fm)return !!(WTD&&WTD.isConnected);const d=WTD;return !(d&&d.isConnected&&d.open&&host.parentNode===d)};   /* true when WebTroller is not where it must be */
+function wtAttach(force){
+  if(WT_DEAD)return;
   try{
-    const fe=document.fullscreenElement,de=document.documentElement;
-    const want=fe&&fe!==de&&!WT_NOHOLD.test(fe.tagName)?fe:de;
+    const fe=document.fullscreenElement,de=document.documentElement,fm=wtFsModal();
+    if(fm){
+      const d=wtDlg();
+      if(d.parentNode!==de)de.appendChild(d);
+      if(host.parentNode!==d){d.appendChild(host);wtWatch()}
+      if(!d.open||force===true){try{if(d.open)d.close();d.showModal()}catch(e){}}    /* closed and opened again: front of the top layer, in front of the fullscreen element */
+      return;
+    }
+    const want=fe&&fe!==de?fe:de;
     if(want&&(host.parentNode!==want||!host.isConnected)){want.appendChild(host);wtWatch()}
+    if(WTD&&WTD.isConnected){try{if(WTD.open)WTD.close()}catch(e){}WTD.remove()}
   }catch(e){}
 }
+/* a game can enter fullscreen after the event (or ask again later): put WebTroller in front again a moment later too */
+function wtFront(){wtAttach(true);[120,500,1500].forEach(t=>setTimeout(()=>wtAttach(true),t))}
 let WTO=null,WTP=null;
 function wtWatch(){                           /* watch the page's top level (the <html> element being replaced, or WebTroller being taken out of it) */
   try{
@@ -37,8 +83,10 @@ function wtWatch(){                           /* watch the page's top level (the
   }catch(e){}
 }
 wtWatch();
-if(!WTP)WTP=setInterval(()=>{if(!host.isConnected||(!document.fullscreenElement&&host.parentNode!==document.documentElement))wtAttach()},1000);
-addEventListener("pageshow",wtAttach);
+if(!WTP)WTP=setInterval(()=>{if(!host.isConnected||(!document.fullscreenElement&&host.parentNode!==document.documentElement)||wtNeed())wtAttach()},1000);
+addEventListener("pageshow",()=>wtAttach());
+wtAttach();                                    /* opened while the page is already fullscreen, or just loaded */
+["webkitfullscreenchange"].forEach(t=>document.addEventListener(t,wtFront));
 
 /* ---------- no pinch zoom while WebTroller is showing ---------- */
 const VP={orig:undefined,created:false};
@@ -292,7 +340,7 @@ function vkDraw(){
     const d=mk("vl");
     VK_LANGS.forEach(l=>{const b=document.createElement("button");b.className="vk lg"+(l.id===L.id?" on":"");b.textContent=l.n;
       b.onpointerdown=e=>{e.preventDefault();S.kbLang=l.id;vkPick=false;vkShift=0;save();vkDraw();vkSize()};b.onclick=e=>e.preventDefault();d.appendChild(b)});
-    const x=document.createElement("button");x.className="vk fn lg";x.innerHTML=svgIcon("close");x.setAttribute("aria-label","Close");x.onpointerdown=e=>{e.preventDefault();vkPick=false;vkDraw();vkSize()};x.onclick=e=>e.preventDefault();d.appendChild(x);
+    const x=document.createElement("button");x.className="vk fn lg";x.innerHTML=svgIcon("u-close");x.setAttribute("aria-label","Close");x.onpointerdown=e=>{e.preventDefault();vkPick=false;vkDraw();vkSize()};x.onclick=e=>e.preventDefault();d.appendChild(x);
     return;
   }
   if(vkEmoji){                                                  /* emoji page */
@@ -357,7 +405,7 @@ function vkEye(a){
 {const b=$("vkeye");b.onpointerdown=e=>{e.preventDefault();e.stopPropagation()};b.onpointerup=e=>{e.preventDefault();e.stopPropagation();const a=vkPrevTarget();if(a&&a.tagName==="IFRAME"){try{chrome.runtime.sendMessage({wt:"pw",on:!(vkFi&&vkFi.rv)})}catch(x){}}else{vkReveal=!vkReveal;vkPrev()}vkSize()};b.onclick=e=>e.preventDefault()}
 /* emoji and language buttons beside the text bar */
 {const em=$("vkem"),lg=$("vklg");
- em.innerHTML=svgIcon("k-smile");lg.innerHTML=svgIcon("k-globe");$("vkhd").innerHTML=svgIcon("close");
+ em.innerHTML=svgIcon("u-k-smile");lg.innerHTML=svgIcon("u-k-globe");$("vkhd").innerHTML=svgIcon("u-close");
  const wire=(b,fn)=>{b.onpointerdown=e=>{e.preventDefault();e.stopPropagation()};b.onpointerup=e=>{e.preventDefault();e.stopPropagation();fn();vkSize()};b.onclick=e=>e.preventDefault();b.oncontextmenu=e=>e.preventDefault()};
  wire(em,()=>{vkPick=false;vkEmoji=!vkEmoji;vkDraw()});                 /* emoji page on / off */
  wire(lg,()=>{vkEmoji=false;vkPick=!vkPick;vkDraw()});                  /* language list on / off */

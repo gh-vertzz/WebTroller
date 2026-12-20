@@ -29,20 +29,37 @@ $("pkx").onclick=closePicker;$("pkn").onclick=()=>setKey({key:"",code:"",kc:0});
 
 
 /* icon picker */
-const ICONS=SVGCATS.map(c=>[c,Object.keys(SVGI).filter(k=>SVGI[k][0]===c)]);   /* built-in SVG icons, grouped */
+const ICONS=SVGCATS.map(c=>[c,Object.keys(SVGI).filter(k=>SVGI[k][0]===c&&!SVG_HIDE.has(k)).sort((x,y)=>SVGI[x][1].localeCompare(SVGI[y][1],'en',{numeric:true}))]);   /* built-in SVG icons, grouped */
 const icochip=(n,on,fn)=>{const b=document.createElement('button');b.className='ichip'+(on?' pri':'');b.title=SVGI[n][1];b.setAttribute('aria-label',SVGI[n][1]);b.innerHTML=svgIcon(n)+'<small>'+esc(SVGI[n][1])+'</small>';b.onclick=fn;return b};
 const mkchip=(t,on,fn)=>{const b=document.createElement('button');b.textContent=t;if(on)b.className='pri';b.onclick=fn;return b};
 let ipLayer=-1;                    /* the icon window is choosing the icon of a layer (its number) instead of a button's icon */
 function openI(){$('ipicker').classList.add('open');drawI()}
-function closeI(){$('ipicker').classList.remove('open');ipLayer=-1}
+function closeI(){$('ipicker').classList.remove('open');ipLayer=-1;stopI()}
 function setIcon(g){
   if(ipLayer>=0){const l=S.layers[ipLayer],pv=snap();if(l){l.i=g;recOp({t:"icon",at:ipLayer,i:g})}closeI();   /* an icon is not an edit of the buttons: Undo and Redo stay */swUI();if(lyrOpen())drawLayers();save();return}
   const pv=snap();sel.icon=g;sel.img='';commit(pv);closeI();render();save();fill()}
+let iObs=null;
+function stopI(){if(iObs){iObs.disconnect();iObs=null}}
 function drawI(){
+  stopI();
   const box=$('ibox');box.innerHTML='';
   const lay=ipLayer>=0,cu=lay?{icon:(S.layers[ipLayer]||{}).i,img:''}:sel;
   const top=document.createElement('div');top.className='chips';top.appendChild(mkchip(lay?'No Icon (Use The Number)':'No Icon (Use Label)',!cu.icon&&!cu.img,()=>setIcon('')));box.appendChild(top);
-  ICONS.forEach(([n,gs])=>{const h=document.createElement('div');h.className='grp';h.textContent=n;box.appendChild(h);const g=document.createElement('div');g.className='chips icons';gs.forEach(x=>g.appendChild(icochip(x,svgName(cu.icon)===x&&!cu.img,()=>setIcon('@'+x))));box.appendChild(g)});
+  const mk=x=>icochip(x,svgName(cu.icon)===x&&!cu.img,()=>setIcon('@'+x));
+  /* lazy loading: the icons are drawn in small batches while you scroll. A category heading appears together with its first icons, and a 1px marker at the end loads the next batch when it comes near the screen */
+  let ci=0,ii=0,grp=null;const BATCH=72;
+  const step=()=>{let n=0;
+    while(n<BATCH&&ci<ICONS.length){const[name,gs]=ICONS[ci];
+      if(!grp){const h=document.createElement('div');h.className='grp';h.textContent=name;box.appendChild(h);grp=document.createElement('div');grp.className='chips icons';box.appendChild(grp)}
+      if(ii<gs.length){grp.appendChild(mk(gs[ii++]));n++}
+      if(ii>=gs.length){ci++;ii=0;grp=null}}
+    return ci<ICONS.length};
+  if(typeof IntersectionObserver!=='function'){while(step());return}   /* no observer in this browser: draw everything at once */
+  const end=document.createElement('div');end.style.cssText='height:1px;flex:none';
+  const next=()=>{end.remove();const more=step();if(more){box.appendChild(end);iObs.unobserve(end);iObs.observe(end)}else stopI()};   /* observe again so the marker is checked after every batch */
+  let sc=box;while(sc&&!/(auto|scroll)/.test(getComputedStyle(sc).overflowY))sc=sc.parentElement;   /* the element that scrolls: the early-load margin only works relative to it */
+  iObs=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))next()},{root:sc||null,rootMargin:'700px 0px'});
+  step();box.appendChild(end);iObs.observe(end);
 }
 $('ipx').onclick=closeI;
 
@@ -134,10 +151,14 @@ const scrNorm=s=>[Math.min(s.w,s.h),Math.max(s.w,s.h)];   /* compared short side
 const scrFull=k=>{const a=Math.round(screen.width||innerWidth),b=Math.round(screen.height||innerHeight),s=Math.min(a,b),l=Math.max(a,b);return k==="l"?{w:l,h:s}:{w:s,h:l}};
 const scrValid=s=>s&&+s.w>0&&+s.h>0?{w:Math.round(+s.w),h:Math.round(+s.h)}:null;
 function scrSmaller(need){const f=scrFull("p"),[a,b]=scrNorm(need),[c,d]=scrNorm(f);return c+2<a||d+2<b}   /* same phone = same total screen = never smaller, in either orientation */
+function scrBigger(src){const f=scrFull("p"),[a,b]=scrNorm(src),[c,d]=scrNorm(f);return(a+2<c||b+2<d)&&!(a>c+2||b>d+2)}   /* made on a smaller screen than this one */
 const scrTxt=s=>s.w+" \u00D7 "+s.h+" px";
+function scrAlertBig(from,what,extra){
+  dialog("Screen is bigger",what+" made on a different screen size. Your screen is "+scrTxt(scrFull(from.w>from.h?"l":"p"))+", so buttons may be overlap or appear farther from their original positions. Use Edit Layout to adjust them.",[{t:"OK",cls:"pri"}]);
+}
 function scrAlert(need,what,extra){
   const[w,h]=viewSize();
-  dialog("Screen is smaller",what+" made for a screen of "+scrTxt(need)+". Your screen is "+scrTxt(scrFull(need.w>need.h?"l":"p"))+", so buttons may be cramped, overlap or sit closer to the edges."+(extra?" "+extra:"")+" Use Edit Layout to adjust them.",[{t:"OK",cls:"pri"}]);
+  dialog("Screen is smaller",what+" made on a different screen size. Your screen is "+scrTxt(scrFull(need.w>need.h?"l":"p"))+", so buttons may be overlap or appear farther from their original positions. Use Edit Layout to adjust them.",[{t:"OK",cls:"pri"}]);
 }
 /* a layout of the other orientation is fitted to this screen: buttons keep their corner or edge and their distance in px, and shrink only if they would no longer fit */
 const ANC=(b,W0,H0)=>{const w=b.w,h=btnH(b),l=b.x/100*W0,t=b.y/100*H0,cx=l+w/2,cy=t+h/2,
@@ -229,10 +250,10 @@ function applyLayout(a,name,xo,quiet){
   const use=src;
   const pv=snap();
   const cross=!!xo&&xo!==cur,nl=clean(use);
-  if(!Array.isArray(a)&&a&&a.def&&!lays){const dp=PRESETS.find(x=>x.name===a.dc)||ctrlPreset();nl.btns=rid(buildPreset(dp));nl.caps=1;nl.border=1}   /* an untouched controller layout is built fresh for this screen, never moved or fitted */
-  else if(cross)adaptNew(nl,scrOf(src));   /* loaded from the other orientation: fitted to this screen */
+  /* a layout that was never edited (the 'default of this controller') is no longer rebuilt for this screen: it keeps the positions it was saved with, like any other layout */
+  if(cross)adaptNew(nl,scrOf(src));   /* loaded from the other orientation: fitted to this screen */
   setLayout(nl);fitBtns();
-  if(!quiet){histCommitWhole(pv);S.rnd=null;S.act=name||null}setCur(name,cross?xo:undefined);   /* a layout loaded from the other orientation's part of the list is the current one too, just like in its own orientation */
+  if(!quiet){histReset();S.rnd=null;S.act=name||null}   /* a loaded layout starts with an empty Undo and Redo: Undo never goes back into the layout that was open before (the editor starts clean on what was loaded) */setCur(name,cross?xo:undefined);   /* a layout loaded from the other orientation's part of the list is the current one too, just like in its own orientation */
   if(!quiet){selectOnly(null);fill();render();save()}
   releaseAll();if(!quiet){swUI();toast(name?"Loaded \u201c"+name+"\u201d":"Layout imported")}
   /* the smaller-screen alert is only shown after restoring a backup (see restoreBackup), never when a layout is loaded or imported */
@@ -269,7 +290,7 @@ function backupText(){const[bw,bh]=viewSize();return JSON.stringify({app:"webtro
 function restoreBackup(o){
   const sb=o&&o.slotsBy,ok=x=>x&&Array.isArray(x.btns)&&x.btns.every(b=>b&&typeof b.x==="number"&&typeof b.y==="number"&&typeof b.w==="number")&&(!x.layers||(Array.isArray(x.layers)&&x.layers.every(l=>l&&Array.isArray(l.btns))));
   if(!sb||typeof sb!=="object")return toast("That is not a WebTroller backup.");
-  S.slotsBy={p:{},l:{}};S.curBy={};S.curX={};let add=0,skip=0,need=null;const addN=new Set(),bigN=new Set(),skipN=new Set();   /* Clear & Restore: wipe the saved layouts first. Layouts are counted by NAME: a name holds a portrait half and a landscape half, but it is ONE layout in the list */
+  S.slotsBy={p:{},l:{}};S.curBy={};S.curX={};let add=0,skip=0,need=null,from=null;const addN=new Set(),bigN=new Set(),smallN=new Set(),skipN=new Set();   /* Clear & Restore: wipe the saved layouts first. Layouts are counted by NAME: a name holds a portrait half and a landscape half, but it is ONE layout in the list */
   const bs=scrOf(o);   /* the screen the backup was made on */
   ["p","l"].forEach(k=>{const src=sb[k]||{},dst=S.slotsBy[k]||(S.slotsBy[k]={});
     Object.keys(src).forEach(n=>{const x=src[n];if(!ok(x)){skip++;skipN.add(n);return}
@@ -277,13 +298,14 @@ function restoreBackup(o){
       if(dst[n]&&JSON.stringify(dst[n])===same){skip++;skipN.add(n);return}           /* already here */
       let nm=n,i=2;while(dst[nm])nm=n+" ("+i++ +")";                      /* never overwrite a layout you already have */
       dst[nm]=JSON.parse(same);add++;addN.add(nm);
-      const sc=scrValid(x.scrn)||scrValid(o.scrn&&o.scrn[k])||scrOf(x)||bs;if(sc&&scrSmaller(sc)){bigN.add(nm);if(!need||scrNorm(sc)[0]*scrNorm(sc)[1]>scrNorm(need)[0]*scrNorm(need)[1])need=sc}});
+      const sc=scrValid(x.scrn)||scrValid(o.scrn&&o.scrn[k])||scrOf(x)||bs;if(sc&&scrBigger(sc)){smallN.add(nm);if(!from||scrNorm(sc)[0]*scrNorm(sc)[1]>scrNorm(from)[0]*scrNorm(from)[1])from=sc}if(sc&&scrSmaller(sc)){bigN.add(nm);if(!need||scrNorm(sc)[0]*scrNorm(sc)[1]>scrNorm(need)[0]*scrNorm(need)[1])need=sc}});
   });
   if(add){["p","l"].forEach(k=>{const dst=S.slotsBy[k],oth=S.slotsBy[k==="p"?"l":"p"];Object.keys(oth).forEach(n=>{if(!dst[n])dst[n]={btns:[],caps:1,border:1,o:k}})})}   /* a name saved in only one orientation (older backups): the other orientation gets an EMPTY layout under that name, nothing is copied or fitted */
   if(add){try{firstAfterRestore()}catch(e){try{const kk=S.lo||layoutKey(),f=Object.keys(S.slotsBy[kk]||{})[0];if(f){applyLayout(S.slotsBy[kk][f],f);S.act=f}}catch(x){}}}   /* the first layout of the list always opens, in portrait and in landscape, whether or not the screen alert follows */
   save();if($("laym").classList.contains("open"))layUpdate();
   toast(add?"Restored "+addN.size+" layout"+(addN.size===1?"":"s")+(skipN.size?" ("+skipN.size+" already here)":""):(skip?"Nothing new: all layouts are already here":"The backup has no layouts"));
-  if(bigN.size&&need)scrAlert(need,bigN.size===1?"1 restored layout was":bigN.size+" restored layouts were",bigN.size>1?"(The largest one needs "+scrTxt(need)+".)":"")
+  if(bigN.size&&need)scrAlert(need,bigN.size===1?"1 restored layout was":bigN.size+" restored layouts were","");
+  else if(smallN.size&&from)scrAlertBig(from,smallN.size===1?"1 restored layout was":smallN.size+" restored layouts were","")   /* a backup from a smaller screen: same flow as the bigger-to-smaller alert, shown right after the "Restored" toast */
 }
 /* after a backup is restored the first layout of each list is the current one: this orientation right now, the other one when you rotate to it */
 function firstAfterRestore(){

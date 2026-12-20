@@ -25,6 +25,11 @@ const CSS=@@CSS@@;
 const HTML=@@HTML@@;
 chrome.storage.local.get(["wt","emu3"],r=>start(r.wt||r.emu3||null));
 function start(saved){
+/* Only one WebTroller at a time: the full version and the Lite version close each other. The newest one to open says so on the page, the other one hears it and shuts down. */
+const WT_ID="full";let WT_DEAD=false;
+const WT_INTS=new Set();const setInterval=(f,t)=>{const i=window.setInterval(f,t);WT_INTS.add(i);return i};   /* every timer is kept, so shutting down can stop them all */
+document.documentElement.setAttribute("data-wt-owner",WT_ID);
+document.dispatchEvent(new Event("webtroller-takeover"));
 const host=document.createElement("div");host.id="webtroller-host";
 host.style.cssText="all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none;color-scheme:dark;forced-color-adjust:none";
 const root=host.attachShadow({mode:"open"});

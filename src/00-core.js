@@ -17,7 +17,17 @@ const realSize=()=>{const s=wtScale(),d=document.documentElement;return[(d.clien
    read taller than normal (another app's overlay such as Gemini opening or closing, the toolbar hiding) was remembered as the "full" height,
    the real height then looked like an open keyboard for ever, and the whole button layer sat too low and off the bottom of the screen. */
 const typing=()=>{const a=document.activeElement;if(!a)return false;const t=a.tagName;return t==="INPUT"||t==="TEXTAREA"||t==="SELECT"||t==="IFRAME"||!!a.isContentEditable};
-const viewSize=()=>{const[w,h]=realSize();
+/* Browser fullscreen hides the address bar, so the page gets taller. Buttons are placed as a percentage of the height, so they used to drift apart.
+   While something is fullscreen, viewSize() keeps the height from before fullscreen (remembered per orientation) and the button layer stays that tall, pinned to the BOTTOM:
+   the extra height is only added at the top, and every button stays exactly where it was. */
+const REFH={};
+const wtFs=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const nfh=(o,v)=>{try{if(typeof S==="object"&&S){S.nfh=S.nfh||{};if(v)S.nfh[o]=Math.round(v);else return S.nfh[o]}}catch(e){}};   /* also kept with the settings, for a page that is already fullscreen when WebTroller starts */
+const viewSize=()=>{const[w,h]=viewSize0(),o=w>h?"l":"p";
+  if(!wtFs()){REFH[o]=h;nfh(o,h);return[w,h]}
+  const r=REFH[o]||nfh(o);
+  return r&&r<h-2&&r>h*.6?[w,r]:[w,h]};
+const viewSize0=()=>{const[w,h]=realSize();
   if(!FULLW||Math.abs(w-FULLW)>2){FULLW=w;FULLH=h;return[w,h]}      /* first call or a real resize / rotation */
   if(h>=FULLH*.78||!typing()){FULLH=h;return[w,h]}                   /* normal change (address bar showing or hiding), or nothing is being typed so there is no keyboard */
   return[w,FULLH]};                                                  /* keyboard: keep the full height */
@@ -27,7 +37,11 @@ function applyScale(){
   const s=wtScale(),[W,H]=viewSize(),h=host.style,sh=$("shell");
   if(s===1){h.right="0";h.bottom="0";h.width="";h.height="";h.transform="";h.transformOrigin="";h.removeProperty("--wvh");h.removeProperty("--wvw")}
   else{h.right="auto";h.bottom="auto";h.width=W+"px";h.height=H+"px";h.transformOrigin="0 0";h.transform="scale("+(1/s)+")";h.setProperty("--wvh",(H/100)+"px");h.setProperty("--wvw",(W/100)+"px")}
-  const ovl=$("ov");if(ovl){const rh=realSize()[1];if(H>rh+2){ovl.style.bottom="auto";ovl.style.height=H+"px"}else{ovl.style.bottom="";ovl.style.height=""}}   /* keyboard open: the button layer keeps its full height */
+  const ovl=$("ov"),rh=realSize()[1];
+  if(s!==1)h.top=H<rh-2?((rh-H)/s)+"px":"";   /* desktop-site mode: the layer is moved down by the extra height */
+  if(ovl){if(H>rh+2){ovl.style.top="";ovl.style.bottom="auto";ovl.style.height=H+"px"}
+    else if(H<rh-2){ovl.style.top="auto";ovl.style.bottom="0";ovl.style.height=H+"px"}   /* fullscreen: the button layer keeps its old height, pinned to the bottom */
+    else{ovl.style.top="";ovl.style.bottom="";ovl.style.height=""}}   /* keyboard open: the button layer keeps its full height */
   if(sh){if(W<=700)sh.setAttribute("data-narrow","");else sh.removeAttribute("data-narrow")}
 }
 applyScale();

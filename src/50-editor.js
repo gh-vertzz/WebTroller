@@ -128,7 +128,7 @@ function fill(){
   if(many){
     pv.textContent=n;$("ptitle").textContent=n+" Buttons Selected";$("psub").textContent="Drag one to move them all \u00b7 drag the handle to resize";
   }else{
-    pv.innerHTML=an?svgIcon("joystick"):(sel.img?`<img src="${sel.img}"${sel.inv?' class="inv"':""}>`:(iconHtml(sel.icon)||esc((sel.icon||sel.label||"").slice(0,4))));
+    pv.innerHTML=an?svgIcon("u-joystick"):(sel.img?`<img src="${sel.img}"${sel.inv?' class="inv"':""}>`:(iconHtml(sel.icon)||esc((sel.icon||sel.label||"").slice(0,4))));
     $("ptitle").textContent=sel.label||(an?"Analog Stick":"Button");
     $("psub").textContent=an?"Analog stick \u00b7 "+k:(sel.mouse||sel.key||(sel.mods&&sel.mods.length)?"Button \u00b7 presses "+k:"Button \u00b7 no key set");
     $("kr").style.display=an?"none":"contents";$("rk").style.display=an?"none":"";$("rsm").style.display=an?"":"none";$("rse").style.display=an&&sel.mode!=="keys"?"":"none";
@@ -158,7 +158,7 @@ $("pk").onclick=()=>{if(SELS.size===1)openPicker()};
 seg("pshape",v=>upd(b=>{if(b.type!=="analog")b.shape=v}));
 seg("pmode",v=>upd(b=>{delete b.kmap;if(v==="look")delete b.mode;else if(v==="scroll")b.mode="scroll";else{b.mode="keys";b.kmap=v}}));
 $("pswatch").onclick=e=>{const b=e.target.closest("button");if(b&&sel){upd(x=>x.c=b.dataset.c);fill()}};
-$("pcl").oninput=e=>{upd(b=>b.c=e.target.value);$("pswatch").querySelectorAll("button").forEach(x=>x.classList.remove("on"))};
+$("pcl").oninput=e=>{upd(b=>b.c=e.target.value);$("pprev").style.setProperty("--c",e.target.value);$("pswatch").querySelectorAll("button").forEach(x=>x.classList.remove("on"))};
 $("pz").oninput=e=>{upd(b=>b.w=+e.target.value);$("pzv").textContent=e.target.value+" px"};
 $("pse").oninput=e=>{upd(b=>b.sens=+e.target.value);$("psev").textContent=e.target.value};
 $("plk").onchange=e=>{upd(b=>{if(e.target.checked)b.lock=1;else delete b.lock});fill()};

@@ -16,7 +16,7 @@ const layerFace=(l,i)=>iconHtml(l.i)||'<span>'+(i+1)+'</span>';
    so a key never stays stuck down when the layer is switched while a finger is still on a button or stick */
 function releaseAll(){
   unlockAll();
-  if(mode==="play")[...$("ov").children].forEach(el=>{try{if(el.onpointerup)el.onpointerup()}catch(e){}});
+  if(mode==="play")[...$("ov").children].forEach(el=>{try{if(el.onpointerup)el.onpointerup({type:"pointercancel"})}catch(e){}});
   [...held].forEach(id=>{const b=S.btns.find(x=>x.id===id);if(b)press(b,false)});held.clear();
   Object.keys(mt).forEach(k=>clearInterval(mt[k]));
 }
@@ -70,7 +70,7 @@ function swUI(){
     a.onclick=()=>addLayer(true);act.appendChild(a);   /* no question: it copies the mode you are on */
   }
   if(ed){                                                     /* settings: opens the Modes window (add empty or copy, reorder, icons, delete) */
-    const g=document.createElement("button");g.className="lsc cfg";g.title="Mode settings";g.setAttribute("aria-label","Mode settings");g.innerHTML=svgIcon("toggle")+"<span>Modes</span>";   /* same icon as the Modes window, with its name next to it */
+    const g=document.createElement("button");g.className="lsc cfg";g.title="Mode settings";g.setAttribute("aria-label","Mode settings");g.innerHTML=svgIcon("u-toggle")+"<span>Modes</span>";   /* same icon as the Modes window, with its name next to it */
     g.onclick=openLayers;act.appendChild(g);
   }
   placeSwitch();scrollToCur();

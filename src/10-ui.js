@@ -70,7 +70,7 @@ const L=e=>{const n=performance.now();if(!L.r||n-L.t>50){L.r=BR($("app"));L.t=n}
 /* ---------- drawing the buttons ---------- */
 const tw=t=>Array.from(t).reduce((n,c)=>n+(c.charCodeAt(0)>127?1.1:.62),0);
 function render(){
-  const ov=$("ov");ov.innerHTML="";
+  const ov=$("ov");ov.innerHTML="";$("app").querySelectorAll(".rz").forEach(x=>x.remove());
   S.btns.forEach(b=>{
     if(HIDDEN&&mode==="play")return;
     const d=document.createElement("div"),an=b.type==="analog",cap=S.caps!==0&&!b.nocap,isSel=mode==="edit"&&SELS.has(b);
@@ -81,9 +81,10 @@ function render(){
       (b.img?`<img${b.inv?' class="inv"':""} src="${b.img}">`:(iconHtml(b.icon)?`<i class="gi">${iconHtml(b.icon)}</i>`:`<span style="--n:${Math.max(.6,tw(b.icon||b.label)).toFixed(2)}">${esc(b.icon||b.label)}</span>`))+(cap?`<small>${esc(kname(b))}</small>`:"")+LKI;
     if(an&&locked)d.querySelector(".knob").style.transform=`translate(0,${-b.w*.3}px)`;   /* a locked stick shows its knob pushed up */
     d.onpointerdown=e=>down(e,b,d);
-    if(mode==="edit"&&b===sel){const z=document.createElement("div");z.className="rz";z.onpointerdown=e=>rsz(e,b);d.appendChild(z)}
+    if(mode==="edit"&&b===sel){const z=document.createElement("div");z.className="rz";z._b=b;z.style.cssText="right:auto;bottom:auto;z-index:8;pointer-events:auto";z.onpointerdown=e=>rsz(e,b);$("app").appendChild(z)}
     ov.appendChild(d);
   });
+  rzPlace();
 }
 const elOf=b=>$("ov").querySelector(`[data-id="${b.id}"]`);
 
@@ -134,7 +135,7 @@ function mv(e){
   let x1=-1e9,x2=1e9,y1=-1e9,y2=1e9;                      /* keep the whole group on screen */
   items.forEach(i=>{const x=i.x0*W/100,y=i.y0*H/100;x1=Math.max(x1,-x);x2=Math.min(x2,W-x-i.b.w);y1=Math.max(y1,-y);y2=Math.min(y2,H-y-btnH(i.b))});
   dx=clamp(dx,x1,x2);dy=clamp(dy,y1,y2);
-  items.forEach(i=>{i.b.x=+((i.x0*W/100+dx)/W*100).toFixed(2);i.b.y=+((i.y0*H/100+dy)/H*100).toFixed(2);const el=elOf(i.b);if(el){el.style.left=i.b.x+"%";el.style.top=i.b.y+"%"}});
+  items.forEach(i=>{i.b.x=+((i.x0*W/100+dx)/W*100).toFixed(2);i.b.y=+((i.y0*H/100+dy)/H*100).toFixed(2);const el=elOf(i.b);if(el){el.style.left=i.b.x+"%";el.style.top=i.b.y+"%"}});rzPlace();
 }
 /* the round handle resizes the primary button and scales every other selected button by the same amount */
 function rsz(e,b){
@@ -144,10 +145,37 @@ function rsz(e,b){
   z.onpointermove=ev=>{
     const p=L(ev),f=clamp(w0+Math.max(p.x-p0.x,(p.y-p0.y)/k),44,300)/w0;
     base.forEach(i=>{i.b.w=clamp(Math.round(i.w0*f),44,300);const el=elOf(i.b);if(el){el.style.width=i.b.w+"px";el.style.height=btnH(i.b)+"px"}});
-    $("pz").value=b.w;$("pzv").textContent=b.w+" px";
+    $("pz").value=b.w;$("pzv").textContent=b.w+" px";rzPlace();
   };
   z.onpointerup=()=>{z.onpointermove=z.onpointerup=null;commit(pv);render();save()};
 }
+
+/* The round resize handle belongs to the selected button and sits on its bottom-right corner. A big button pushes that corner off the screen, and the toolbar can cover it,
+   so the handle moves to the nearest free spot: inside the part of the button that is on screen if there is one, otherwise right next to it. It is never drawn over the toolbar. The Properties window is above it (z-index), so it just hides the handle behind it. */
+function rzPlace(){
+  const z=$("app").querySelector(".rz");if(!z)return;
+  const d=z._b&&elOf(z._b);if(!d){z.style.display="none";return}
+  z.style.display="";
+  const r=BR(d),a=BR($("app")),H=(z.offsetWidth||22)/2,M=H+8;
+  const box=el=>{if(!el)return null;const cs=getComputedStyle(el);if(cs.display==="none"||cs.visibility==="hidden")return null;const b=BR(el);return b.width>4&&b.height>4?b:null};
+  const obs=[box($("ebar")),box($("lsw"))].filter(Boolean);
+  const hit=(x,y)=>obs.some(o=>x>o.left-H&&x<o.right+H&&y>o.top-H&&y<o.bottom+H);
+  const cl=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+  const ix=r.right-16,iy=r.bottom-16;                       /* where it belongs: the button's bottom-right corner */
+  /* first choice: the part of the button that is on screen; second choice: anywhere on screen next to it. Never on the toolbar. */
+  const regions=[[Math.max(r.left,a.left)+M,Math.min(r.right,a.right)-M,Math.max(r.top,a.top)+M,Math.min(r.bottom,a.bottom)-M],[a.left+M,a.right-M,a.top+M,a.bottom-M]];
+  let best=null;
+  for(let [L,R,T,B] of regions){
+    if(L>R)L=R=(L+R)/2;if(T>B)T=B=(T+B)/2;
+    const ox=cl(ix,L,R),oy=cl(iy,T,B),c=[[ox,oy]];
+    obs.forEach(o=>c.push([ox,o.top-M],[ox,o.bottom+M],[o.left-M,oy],[o.right+M,oy],[o.left-M,o.top-M],[o.right+M,o.top-M],[o.left-M,o.bottom+M],[o.right+M,o.bottom+M]));
+    const ok=c.map(([x,y])=>[cl(x,L,R),cl(y,T,B)]).filter(([x,y])=>!hit(x,y));
+    if(ok.length){ok.sort((p,q)=>Math.hypot(p[0]-ix,p[1]-iy)-Math.hypot(q[0]-ix,q[1]-iy));best=ok[0];break}
+  }
+  if(!best)best=[cl(ix,a.left+M,a.right-M),cl(iy,a.top+M,a.bottom-M)];
+  z.style.left=(best[0]-H-a.left)+"px";z.style.top=(best[1]-H-a.top)+"px";
+}
+setInterval(()=>{if(mode==="edit")rzPlace()},300);   /* follows the toolbar and rotating the phone */
 /* one Hide/Show button hides every other button while playing */
 /* let every locked button and stick go (switching to the editor, hiding the buttons, changing layout) */
 function unlockAll(){
@@ -155,6 +183,8 @@ function unlockAll(){
   [...ALOCK.values()].forEach(f=>{try{f()}catch(e){}});ALOCK.clear();
 }
 function toggleAll(){
+  /* hiding: let go of every stick and button that a finger is on (a stick would keep pressing W A S D or pushing the mouse until it was touched again) */
+  if(!HIDDEN&&mode==="play")[...$("ov").children].forEach(el=>{try{if(el.onpointerup)el.onpointerup({type:"pointercancel"})}catch(e){}});
   unlockAll();HIDDEN=!HIDDEN;held.forEach(id=>{const b=S.btns.find(x=>x.id===id);if(b)press(b,false)});
   Object.keys(mt).forEach(k=>clearInterval(mt[k]));render();swUI();hsUI();statsUI();netUI();   /* the Performance and Network readouts hide (and stop) with the buttons */
 }
@@ -162,7 +192,7 @@ function toggleAll(){
 /* ---------- small round buttons that can be dragged anywhere (menu and Hide/Show) ---------- */
 function floater(btn,box,key,onTap,onDragStart,hold){
   let st=null,idle;
-  const wake=()=>{box.classList.add("active");clearTimeout(idle);idle=setTimeout(()=>box.classList.remove("active"),2500)};
+  const wake=()=>{box.classList.add("active");clearTimeout(idle);idle=setTimeout(()=>box.classList.remove("active"),1000)};
   btn.onpointerdown=e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);const p=L(e);st={ox:p.x-box.offsetLeft,oy:p.y-box.offsetTop,sx:p.x,sy:p.y,m:false,h:false,ht:0};wake();
     if(hold){const me=st;me.ht=setTimeout(()=>{if(st===me&&!me.m){me.h=true;hold.start()}},hold.ms)}};   /* held still: hold-and-slide starts (Modes button) */
   btn.onpointermove=e=>{
@@ -311,7 +341,7 @@ function dsUI(){
   const on=S.dsOn===true;   /* off until the person turns Lock Screen on in the menu */
   if(!on||mode==="edit")SCREEN_OFF=false;                    /* never stay locked out: button off or Edit layout open means touch works again */
   $("ds").classList.toggle("gone",!on);$("dsOn").classList.toggle("pri",on);
-  $("dsb").innerHTML=svgIcon("lock");$("dsb").classList.toggle("pri",SCREEN_OFF);
+  $("dsb").innerHTML=svgIcon(SCREEN_OFF?"u-lock":"u-unlock");$("dsb").classList.remove("pri");   /* the icon shows the state (closed padlock = locked, open padlock = unlocked); the colour never changes and it fades like the other floating buttons */
   $("dsb").title=SCREEN_OFF?"Screen locked - tap to unlock":"Screen unlocked - tap to lock";
   $("shell").classList.toggle("dsoff",SCREEN_OFF);
   placeFollowers();separate();

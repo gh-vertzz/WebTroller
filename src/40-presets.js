@@ -18,7 +18,7 @@ const dia=(t,b,l,r)=>[[...t,'ci',0,-1],[...b,'ci',0,1],[...l,'ci',-1,0],[...r,'c
 const row6=(top,bot)=>[...top.map((f,i)=>[...f,'ci',i-1,-.5]),...bot.map((f,i)=>[...f,'ci',i-1,.5])];
 const pair=(a,b,c)=>[['B','','Z',c,'ci',-.6,.3,1.1],['A','','X',c,'ci',.6,-.3,1.1]];
 const SHD=(l,r)=>({l,r});
-const PICON=p=>p.blank?'u-add':/racing/i.test(p.name)?'car':/platformer/i.test(p.name)?'jump':/casual/i.test(p.name)?'u-tap':/navigation/i.test(p.name)?'compass':/neo geo|arcade|joystick|atari|stick/i.test(p.name)?'joystick':'gamepad';
+const PICON=p=>p.blank?'u-add':/racing/i.test(p.name)?'u-car':/platformer/i.test(p.name)?'u-jump':/casual/i.test(p.name)?'u-tap':/navigation/i.test(p.name)?'u-compass':/neo geo|arcade|joystick|atari|stick/i.test(p.name)?'u-joystick':'u-gamepad';
 const PRESETS=[
  {name:'Default',em:'\u2B1C',sub:'Empty layout with no buttons. Build your own from scratch.',blank:true},
  {name:'PlayStation',em:'\u{1F3AE}',sub:'PS1 \u00b7 PS2 \u00b7 PS3 \u00b7 PS4 \u00b7 PS5. D-pad, \u25b3\u25cb\u2715\u25a1, L1 L2 R1 R2, two sticks',dp:'arrows',faces:dia(['Triangle','@ps-triangle','S',GR],['Cross','@ps-cross','Z',BL],['Square','@ps-square','A',PK],['Circle','@ps-circle','X',RD]),sh:SHD([['L2','E'],['L1','Q']],[['R2','R'],['R1','W']]),mid:[['Select','V'],['Start','Space']],sl:'wasd',sr:'look'},

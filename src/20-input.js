@@ -23,12 +23,14 @@ function combo(b,mods,down){
   }
 }
 function pageTarget(x,y){
+  const fm=wtFsModal();if(fm)return fm.tagName==="IFRAME"?{ifr:fm}:{el:fm};      /* something is fullscreen and WebTroller is on top of it: that is the target */
   let el=document.elementFromPoint(x,y);                 /* one hit test; the whole stack is only needed when the overlay itself is on top */
   if(!el||el===host)el=document.elementsFromPoint(x,y).filter(e=>e!==host)[0]||document.body;
   return el.tagName==="IFRAME"?{ifr:el}:{el};
 }
 function send(b,type,flags){
   const init=Object.assign({key:b.key,code:b.code,keyCode:b.kc,which:b.kc,bubbles:true,cancelable:true},flags||{});
+  {const fm=wtFsModal();if(fm){if(fm.tagName==="IFRAME")return fwd({kind:"key",type,init});fm.dispatchEvent(new KeyboardEvent(type,init));return}}   /* the dialog holds the focus while something is fullscreen */
   let a=document.activeElement;if(a===host)a=null;
   if(a&&a.tagName==="IFRAME")return fwd({kind:"key",type,init});
   (a||document.body).dispatchEvent(new KeyboardEvent(type,init));
@@ -93,15 +95,18 @@ const stickDir=(dx,dy,max)=>{
   const ax=Math.abs(dx),ay=Math.abs(dy);
   if(ay>max*.7&&ax<=ay*.6)return dy<0?"u":"d";
   if(ax>max*.7&&ay<=ax*.6)return dx<0?"l":"r";
+  if(Math.hypot(dx,dy)>max*.8&&ax>ay*.6&&ay>ax*.6)return (dy<0?"u":"d")+(dx<0?"l":"r");   /* pushed most of the way into a corner: "ul", "ur", "dl" or "dr" */
   return "";
 };
-const STICKV={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
+const STICKV={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0],ul:[-.7071,-.7071],ur:[.7071,-.7071],dl:[-.7071,.7071],dr:[.7071,.7071]};
+/* a direction may lock when every side it is made of is ticked under Lock directions: a corner (say up-left) needs both Up and Left */
+const lkAllowed=(b,dir)=>{const c=b.lkd===undefined?"u":b.lkd;return [...dir].every(ch=>c.includes(ch))};
 /* Lock (only when the stick has "Lock" turned on): hold the knob straight up, down, left or right. The lock icon blinks in the knob for 0.5 s, then turns solid (ready).
    Nothing is locked while your finger is still down, you can still move the stick freely. Let go while the icon is solid and the stick stays that way.
    Touch the stick again to let it go. Moving off that direction before letting go cancels it. */
 function lockWatch(b,d,dir,lk){
   if(!b.lock||lk.done)return;
-  if(dir&&!(b.lkd===undefined?"u":b.lkd).includes(dir))dir="";          /* only the directions chosen in Properties lock (up unless set otherwise) */
+  if(dir&&!lkAllowed(b,dir))dir="";          /* only the directions chosen in Properties lock (up unless set otherwise) */
   if(dir===lk.dir)return;
   clearTimeout(lk.t);lk.t=0;lk.armed="";lk.dir=dir;d.classList.remove("lkup","holding","armed");
   if(dir){d.classList.add("lkup","holding");lk.t=setTimeout(()=>{lk.t=0;lk.armed=dir;d.classList.remove("holding");d.classList.add("armed");buzz()},LOCK_MS)}
@@ -161,10 +166,10 @@ function keyStick(e,b,d){
     d.onpointermove=d.onpointerup=d.onpointercancel=null;
     const dir=lockNow(d,lk,ev);
     if(dir){                                           /* locked: only that direction's key stays pressed, the knob sits at that side */
-      for(const k in on)if(k!==dir&&on[k]){on[k]=false;send(M[k],"keyup")}
-      if(!on[dir]){on[dir]=true;send(M[dir],"keydown")}
+      for(const k in on)if(!dir.includes(k)&&on[k]){on[k]=false;send(M[k],"keyup")}
+      for(const k of dir)if(!on[k]){on[k]=true;send(M[k],"keydown")}          /* a corner keeps two keys pressed (up-left = W and A) */
       const v=STICKV[dir];knob.style.transform=`translate(${v[0]*MX}px,${v[1]*MX}px)`;
-      ALOCK.set(b.id,()=>{send(M[dir],"keyup");stickFree(b)});return;
+      ALOCK.set(b.id,()=>{[...dir].forEach(k=>send(M[k],"keyup"));stickFree(b)});return;
     }
     lockClear(d,lk);d.classList.remove("lkup");
     for(const k in on)if(on[k])send(M[k],"keyup");knob.style.transform="";

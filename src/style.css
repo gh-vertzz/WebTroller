@@ -21,7 +21,7 @@ button{cursor:pointer;transition:transform .1s,background .2s}button:active{tran
 .f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}
 /* play HUD */
 #hud{position:absolute;left:0;top:10px;z-index:10;width:40px;height:40px}
-#fab{width:40px;height:40px;border-radius:50%;padding:0;font-size:18px;opacity:.3;cursor:grab;touch-action:none;transition:opacity .35s}#fab:hover,#hud.active #fab,#hud.open #fab{opacity:1}
+#fab{width:40px;height:40px;border-radius:50%;padding:0;font-size:18px;opacity:.3;cursor:grab;touch-action:none;transition:opacity .35s}#hud.active #fab,#hud.open #fab{opacity:1}@media (hover:hover){#fab:hover{opacity:1}}
 #menu{display:none;position:absolute;left:0;top:48px;width:300px;padding:12px;flex-direction:column;gap:10px}#hud.open #menu{display:flex}
 
 /* editor */
@@ -66,7 +66,7 @@ button:disabled{opacity:.35;pointer-events:none}
 img.inv{filter:brightness(0) invert(1)}
 #hs{position:absolute;left:0;top:0;z-index:10;width:40px;height:40px}
 #hs button{width:40px;height:40px;border-radius:50%;padding:0;font-size:18px;opacity:.3;cursor:grab;touch-action:none;transition:opacity .35s}
-#hs:hover button,#hs.active button{opacity:1}
+#hs.active button{opacity:1}@media (hover:hover){#hs:hover button{opacity:1}}
 #hs.gone{display:none}
 #hs{user-select:none;-webkit-user-select:none;touch-action:none}
 /* content scales with the button (container query units) */
@@ -145,7 +145,7 @@ img.inv{filter:brightness(0) invert(1)}
 /* keyboard button and WebTroller's own keyboard */
 #kb{position:absolute;left:0;top:0;z-index:10;width:40px;height:40px;user-select:none;-webkit-user-select:none;touch-action:none}
 #kb button{width:40px;height:40px;border-radius:50%;padding:0;font-size:18px;opacity:.3;cursor:grab;touch-action:none;transition:opacity .35s}
-#kb:hover button,#kb.active button,#kb button.pri{opacity:1}
+#kb.active button,#kb button.pri{opacity:1}@media (hover:hover){#kb:hover button{opacity:1}}
 #kb.gone{display:none}
 #vkb{display:none;position:absolute;z-index:12;left:50%;bottom:0;transform:translateX(-50%);width:min(760px,100%);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));flex-direction:column;gap:5px;border-radius:16px 16px 0 0;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 #vkb.open{display:flex}
@@ -473,8 +473,8 @@ button>.ico:only-child{margin:0}
 #fab .ico,#kbf .ico,#hsb .ico{width:20px;height:20px;margin:0}
 #hs button{display:flex;align-items:center;justify-content:center}
 #hsb svg{width:20px;height:20px;display:block;margin:0}
-.kb .gi{display:flex;width:26px;height:26px;width:min(54cqmin,64cqw);height:min(54cqmin,64cqw);pointer-events:none;flex:none}
-.pprev svg{width:70%;height:70%}
+.kb .gi{color:var(--c);display:flex;width:26px;height:26px;width:min(54cqmin,64cqw);height:min(54cqmin,64cqw);pointer-events:none;flex:none}
+.pprev svg{width:70%;height:70%;color:var(--c,#fff)}
 .chips.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px}
 .chips.icons button.ichip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:66px;padding:7px 3px}
 .chips.icons .ichip svg{width:28px;height:28px;margin:0;flex:none;display:block}
@@ -509,7 +509,7 @@ button>.ico:only-child{margin:0}
 #ds button{width:40px;height:40px;border-radius:50%;padding:0;font-size:18px;opacity:.3;cursor:grab;touch-action:none;transition:opacity .35s;display:flex;align-items:center;justify-content:center;
   background:linear-gradient(145deg,var(--hi),transparent 60%),rgba(18,20,30,.82);border:1px solid color-mix(in srgb,var(--acc) 38%,var(--line));
   box-shadow:0 8px 22px -6px rgba(0,0,0,.55),0 0 0 3px rgba(91,108,255,0.10),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:none;backdrop-filter:none}
-#ds:hover button,#ds.active button,#ds button.pri{opacity:1}
+#ds.active button,#ds button.pri{opacity:1}@media (hover:hover){#ds:hover button{opacity:1}}
 #ds button.pri{background:linear-gradient(135deg,var(--acc),var(--acc2))}
 #dsb .ico,#dsb svg{width:20px;height:20px;display:block;margin:0}
 #ds:not(.gone) button{animation:fpop .6s var(--spring) backwards}
@@ -727,7 +727,7 @@ input[type=range]{accent-color:var(--acc)}
 #vkpop .vkp.on{background:var(--hero);color:#fff}
 
 /* tutorial + toast */
-#tring{box-shadow:0 0 0 3px var(--acc2),0 0 24px 4px rgba(91,108,255,0.60),0 0 0 9999px rgba(6,6,18,.64)}
+#tring{box-shadow:0 0 0 3px var(--acc2),0 0 24px 4px rgba(91,108,255,0.60),0 0 0 9999px rgba(6,6,18,.64);outline:3px solid var(--acc2);outline-offset:0}
 #tblock.dim{background:rgba(6,6,18,.64)}
 #tdots i{background:rgba(255,255,255,.08)}
 #tdots i.on{background:var(--hero);border-color:transparent}
@@ -937,7 +937,7 @@ input[type=range]{accent-color:var(--acc)}
 #ls #lsb{width:40px;height:40px;border-radius:50%;padding:0;font-size:18px;opacity:.3;cursor:grab;touch-action:none;transition:opacity .35s;display:flex;align-items:center;justify-content:center;
   background:linear-gradient(145deg,var(--hi),transparent 60%),rgba(18,20,30,.82);border:1px solid color-mix(in srgb,var(--acc) 38%,var(--line));
   box-shadow:0 8px 22px -6px rgba(0,0,0,.55),0 0 0 3px rgba(91,108,255,0.10),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:none;backdrop-filter:none}
-#ls:hover #lsb,#ls.active #lsb,#ls.open #lsb{opacity:1}
+#ls.active #lsb,#ls.open #lsb{opacity:1}@media (hover:hover){#ls:hover #lsb{opacity:1}}
 #ls.open #lsb{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff}
 #lsb .ico,#lsb svg{width:20px;height:20px;display:block;margin:0}
 #ls:not(.gone) #lsb{animation:fpop .6s var(--spring) backwards}
